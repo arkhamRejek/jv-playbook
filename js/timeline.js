@@ -56,7 +56,11 @@ export function compile(play) {
         const ahead = along(g.pts, ease(Math.min(1, u + 0.02)));
         if (ahead[0] !== at[0] || ahead[1] !== at[1]) dir = [ahead[0] - at[0], ahead[1] - at[1]];
         act = g.act; moving = true;
-      } else { at = g.pts[g.pts.length - 1]; act = T < g.holdUntil ? g.act : 'stand'; }
+      } else {
+        const n = g.pts.length; at = g.pts[n - 1];
+        // still holding (a set screen): keep the way he arrived, so he faces the man he screens
+        if (T < g.holdUntil) { act = g.act; dir = [g.pts[n - 1][0] - g.pts[n - 2][0], g.pts[n - 1][1] - g.pts[n - 2][1]]; } else { act = 'stand'; dir = null; }
+      }
     }
     return { x: at[0], y: at[1], act, moving, dir };
   }

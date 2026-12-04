@@ -76,6 +76,17 @@ function labelSprite(text, bg, fg) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
   s.renderOrder = 10; return s;
 }
+/** A small word tag that always faces the camera, e.g. SCREEN. */
+function tagSprite(text) {
+  const c = document.createElement('canvas'); c.width = 320; c.height = 96;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ffb400'; g.beginPath(); g.roundRect(4, 4, 312, 88, 22); g.fill();
+  g.lineWidth = 6; g.strokeStyle = '#2a1a00'; g.stroke();
+  g.fillStyle = '#2a1a00'; g.font = '800 58px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 160, 52);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
+  s.scale.set(5.6, 1.68, 1); s.renderOrder = 11; return s;
+}
 const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 
 /* ---------- Player ----------
@@ -96,6 +107,9 @@ export class Player {
     this.shadow = new THREE.Mesh(new THREE.CircleGeometry(1.05, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false }));
     this.shadow.rotation.x = -Math.PI / 2; this.shadow.position.y = 0.02; this.group.add(this.shadow);
     this.labelText = label; this.setLabel();
+    // Shown while this player is screening: a SCREEN tag over the head (from the moment he
+    // goes to set it), and once he is set, crossed arms plus a yellow wall on the floor.
+    this.tag = tagSprite('SCREEN'); this.tag.position.y = HEIGHT + 3.6; this.tag.visible = false; this.group.add(this.tag);
   }
   /** STEP 3: return a rigged GLB scene here instead. It must face +z and stand on y=0. */
   buildBody() {
@@ -106,6 +120,15 @@ export class Player {
     // A visor, so you can see which way a capsule is facing.
     const visor = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.3, 0.3), new THREE.MeshLambertMaterial({ color: COLORS.ink }));
     visor.position.set(0, HEIGHT - 0.95, r - 0.02); g.add(visor);
+    this.capsule = capsule;
+    this.arms = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.6, 0.65), new THREE.MeshLambertMaterial({ color: COLORS.you }));
+    this.arms.position.set(0, HEIGHT * 0.63, r * 0.75); this.arms.visible = false; g.add(this.arms);
+    // On the floor: a ring round his feet and a thick wall line in front, like the T in the 2D diagram.
+    this.wall = new THREE.Group();
+    const paint = new THREE.MeshBasicMaterial({ color: COLORS.you });
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 0.8), paint); line.rotation.x = -Math.PI / 2; line.position.set(0, 0.05, 1.7);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.25, 1.7, 28), paint); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04;
+    this.wall.add(line, ring); this.wall.visible = false; g.add(this.wall);
     return g;
   }
   setLabel() {
@@ -116,7 +139,12 @@ export class Player {
   }
   setYou(on) { if (on === this.isYou) return; this.isYou = on; this.mat.color.setHex(on ? COLORS.you : COLORS[this.side]); this.setLabel(); }
   /** STEP 3: cross-fade the AnimationMixer to the clip for this action. */
-  setAction(name) { if (name !== this.action) this.action = name; }
+  setAction(name, moving) {
+    this.action = name;
+    const screening = name === 'screen', set = screening && !moving;
+    this.tag.visible = screening; this.arms.visible = this.wall.visible = set;
+    this.capsule.scale.x = set ? 1.25 : 1;                 // a wide, planted stance
+  }
   /** Called every frame. target = where to stand and the angle to face; snap skips the turn. */
   update(dt, x, z, faceAngle, snap) {
     this.position.set(x, 0, z); this.group.position.copy(this.position);
@@ -179,10 +207,11 @@ export function createView3D(container, { onStep = () => {}, onPlaying = () => {
     for (const id in players) {
       const pl = players[id], q = s.players[id], x = wx(q.x), z = wz(q.y);
       let face = null;
-      if (pl.team === 'off' && q.moving && q.dir) face = Math.atan2(q.dir[0], q.dir[1]);
+      // running: face where you're going. A set screen keeps facing the man it is on.
+      if (q.dir && (q.act === 'screen' || (pl.team === 'off' && q.moving))) face = Math.atan2(q.dir[0], q.dir[1]);
       else if (b.holder === id) face = Math.atan2(RIM.x - x, RIM.z - z);
       else if (Math.hypot(bx - x, bz - z) > 0.01) face = Math.atan2(bx - x, bz - z);
-      pl.setAction(q.act); pl.update(dt, x, z, face, snap);
+      pl.setAction(q.act, q.moving); pl.update(dt, x, z, face, snap);
     }
     for (const pl of extras) { const x = wx(pl.home[0]), z = wz(pl.home[1]); pl.update(dt, x, z, Math.atan2(bx - x, bz - z), snap); }
     // The ball: in the hands (chest height, a little in front), bouncing on a dribble, or flying.
