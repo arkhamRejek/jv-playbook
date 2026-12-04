@@ -296,35 +296,63 @@ export const PLAYS = [
    { title:'Ball goes to the wing',
      text:'Ball is passed to the right wing. 2 closes out on the ball. 1 slides to the middle to cover the high post. 5 shades to the ball-side block.',
      moves:[
-       {who:'A',act:'pass',to:'C',t:0,dur:0.45,derived:true},
-       {who:'2',act:'closeout',path:[[365,268]],t:0.15,dur:0.5,derived:true},
-       {who:'1',act:'slide',path:[[245,262]],t:0.15,dur:0.75,derived:true},
-       {who:'5',act:'slide',path:[[295,378]],t:0.15,dur:0.55,derived:true},
-       {who:'3',act:'slide',path:[[200,385]],t:0.15,dur:0.65,derived:true}
+       {who:'A',act:'pass',to:'C',t:0,dur:0.5,derived:true},
+       {who:'2',act:'closeout',path:[[365,268]],t:0.05,dur:0.5,derived:true},
+       {who:'1',act:'slide',path:[[245,262]],t:0.05,dur:0.75,derived:true},
+       {who:'5',act:'slide',path:[[295,378]],t:0.05,dur:0.55,derived:true},
+       {who:'3',act:'slide',path:[[200,385]],t:0.05,dur:0.6,derived:true}
      ],
      roles:{1:'Slide to the middle — take away the high post.',2:'Close out on the ball, high hands. No easy shot.',3:'Slide toward the middle. You’re help now.',4:'Hold the block. Don’t go to the corner yet.',5:'Shade to the ball-side block and bump the post player.'} },
    { title:'Ball goes to the corner',
      text:'Ball goes to the corner. 4 closes out to the corner. 5 covers the ball-side block. 2 drops to the elbow, 1 stays in the middle.',
      moves:[
-       {who:'C',act:'pass',to:'E',t:0,dur:0.45,derived:true},
-       {who:'4',act:'closeout',path:[[420,415]],t:0.15,dur:0.65,derived:true},
-       {who:'5',act:'slide',path:[[325,392]],t:0.15,dur:0.5,derived:true},
-       {who:'2',act:'slide',path:[[315,300]],t:0.15,dur:0.75,derived:true},
-       {who:'3',act:'slide',path:[[235,385]],t:0.15,dur:0.5,derived:true}
+       {who:'C',act:'pass',to:'E',t:0,dur:0.5,derived:true},
+       {who:'4',act:'closeout',path:[[420,415]],t:0.05,dur:0.65,derived:true},
+       {who:'5',act:'slide',path:[[325,392]],t:0.05,dur:0.5,derived:true},
+       {who:'2',act:'slide',path:[[315,300]],t:0.05,dur:0.75,derived:true},
+       {who:'3',act:'slide',path:[[235,385]],t:0.05,dur:0.5,derived:true}
      ],
      roles:{1:'Stay in the middle of the key, hands up.',2:'Drop to the elbow and take away the pass back to the wing.',3:'Slide to the middle of the lane — protect the rim.',4:'Close out to the corner. Force a tough shot.',5:'Cover the ball-side block. Nothing inside.'} },
-   { title:'Ball swings back',
-     text:'When the ball is passed back out, everybody slides back to their spots. Match the ball, not the players.',
+   { title:'Back out to the wing',
+     text:'The ball comes back out to the wing. Move on the pass: 2 closes out again, 4 drops back to the block, 5 and 3 slide back toward their spots.',
      moves:[
-       {who:'E',act:'pass',to:'C',t:0,dur:0.45,derived:true},
-       {who:'C',act:'pass',to:'A',t:0.45,dur:0.45,derived:true},
-       {who:'1',act:'slide',path:[[190,240]],t:0.15,dur:0.75,derived:true},
-       {who:'2',act:'slide',path:[[310,240]],t:0.15,dur:0.75,derived:true},
-       {who:'3',act:'slide',path:[[150,385]],t:0.15,dur:1.05,derived:true},
-       {who:'4',act:'slide',path:[[350,385]],t:0.15,dur:0.95,derived:true},
-       {who:'5',act:'slide',path:[[250,375]],t:0.15,dur:0.95,derived:true}
+       {who:'E',act:'pass',to:'C',t:0,dur:0.5,derived:true},
+       {who:'2',act:'closeout',path:[[365,268]],t:0.05,dur:0.5,derived:true},
+       {who:'4',act:'slide',path:[[350,385]],t:0.05,dur:0.95,derived:true},
+       {who:'5',act:'slide',path:[[295,378]],t:0.05,dur:0.5,derived:true},
+       {who:'3',act:'slide',path:[[200,385]],t:0.05,dur:0.5,derived:true}
      ],
-     roles:{1:'Slide back to the top left.',2:'Slide back to the top right.',3:'Slide back to the bottom left.',4:'Slide back to the bottom right.',5:'Back to the middle.'} },
+     roles:{1:'Hold the middle. Still take away the high post.',2:'Close out to the wing again, high hands.',3:'Slide back out a step. You’re still help.',4:'Leave the corner and get back to your block.',5:'Slide back off the block toward the middle.'} },
+   { title:'Reverse to the top',
+     text:'The ball goes back to the top. Everybody slides back to their spots. Match the ball, not the players.',
+     moves:[
+       {who:'C',act:'pass',to:'A',t:0,dur:0.5,derived:true},
+       {who:'1',act:'slide',path:[[190,240]],t:0.05,dur:0.75,derived:true},
+       {who:'2',act:'slide',path:[[310,240]],t:0.05,dur:0.75,derived:true},
+       {who:'3',act:'slide',path:[[150,385]],t:0.05,dur:0.6,derived:true},
+       {who:'5',act:'slide',path:[[250,375]],t:0.05,dur:0.55,derived:true}
+     ],
+     roles:{1:'Slide back to the top left.',2:'Slide back to the top right.',3:'Slide back to the bottom left.',4:'You’re already home. Hands up.',5:'Back to the middle.'} },
+   { title:'Ball goes to the other wing',
+     text:'Now the other side. Ball is passed to the left wing. 1 closes out on the ball. 2 slides to the middle to cover the high post. 5 shades to the ball-side block.',
+     moves:[
+       {who:'A',act:'pass',to:'B',t:0,dur:0.5,derived:true},
+       {who:'1',act:'closeout',path:[[135,268]],t:0.05,dur:0.5,derived:true},
+       {who:'2',act:'slide',path:[[255,262]],t:0.05,dur:0.75,derived:true},
+       {who:'5',act:'slide',path:[[205,378]],t:0.05,dur:0.55,derived:true},
+       {who:'4',act:'slide',path:[[300,385]],t:0.05,dur:0.6,derived:true}
+     ],
+     roles:{1:'Close out on the ball, high hands. No easy shot.',2:'Slide to the middle — take away the high post.',3:'Hold the block. Don’t go to the corner yet.',4:'Slide toward the middle. You’re help now.',5:'Shade to the ball-side block and bump the post player.'} },
+   { title:'Ball goes to the other corner',
+     text:'Ball goes to the left corner. 3 closes out to the corner. 5 covers the ball-side block. 1 drops to the elbow, 2 stays in the middle.',
+     moves:[
+       {who:'B',act:'pass',to:'D',t:0,dur:0.5,derived:true},
+       {who:'3',act:'closeout',path:[[80,415]],t:0.05,dur:0.65,derived:true},
+       {who:'5',act:'slide',path:[[175,392]],t:0.05,dur:0.5,derived:true},
+       {who:'1',act:'slide',path:[[185,300]],t:0.05,dur:0.75,derived:true},
+       {who:'4',act:'slide',path:[[265,385]],t:0.05,dur:0.5,derived:true}
+     ],
+     roles:{1:'Drop to the elbow and take away the pass back to the wing.',2:'Stay in the middle of the key, hands up.',3:'Close out to the corner. Force a tough shot.',4:'Slide to the middle of the lane — protect the rim.',5:'Cover the ball-side block. Nothing inside.'} },
   ]},
 { id:'dawgs', name:'Dawgs', type:'defense', cat:'Press', court:'full', defense:true, ball:'A',
   players:{ 1:{team:'def',at:[875,250]}, 2:{team:'def',at:[800,150]}, 3:{team:'def',at:[800,350]}, 4:{team:'def',at:[660,250]}, 5:{team:'def',at:[420,250]}, A:{team:'off',at:[962,250]}, B:{team:'off',at:[830,150]}, C:{team:'off',at:[830,350]}, D:{team:'off',at:[600,250]}, E:{team:'off',at:[380,250]} },
