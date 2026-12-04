@@ -16,6 +16,10 @@
      a pass to a moving receiver lands as he arrives; defenders react 0.15 s after the step starts;
      speeds in ft/s: cut 15, closeout 12, dribble 11, screen 10, jog 9, slide 8 (minimum 0.5 s).
    Change any t / dur by hand and delete its derived flag.
+   A path can have several points: the player runs through them in order (Number: 2 goes
+   between 4 and 5). The 2D diagram draws one straight arrow to the last point.
+   Offense plays list no defenders. The 3D view generates them (a 2-3 for zone:true plays,
+   man-to-man for the rest): see "Automatic defense" in timeline.js. autoDefense:false turns it off.
    The 2D view ignores t / dur for now (it still runs each step in one beat). The 3D view uses them.
 */
 export const UNITS_PER_FOOT = 10;
@@ -216,7 +220,7 @@ export const PLAYS = [
      text:'3 pops to the same-side corner. 2 runs through the elevator screen (between 4 and 5) to the opposite corner — first option.',
      moves:[
        {who:'3',act:'cut',path:[[52,440]],t:0,dur:0.95,derived:true},
-       {who:'2',act:'cut',path:[[450,440]],t:0,dur:1.75,derived:true}
+       {who:'2',act:'cut',path:[[305,386],[450,440]],t:0,dur:1.75,derived:true}
      ],
      roles:{1:'Slap the ball. Look for 2 first.',2:'Run between 4 and 5 (the elevator), then out to the right corner.',3:'Pop to the left corner.',4:'Hold your spot. Let 2 run through, then close the door.',5:'Hold your spot. Let 2 run through, then close the door.'} },
    { title:'Separate and inbound',

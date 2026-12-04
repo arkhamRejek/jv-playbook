@@ -28,11 +28,14 @@ The 2D view still runs each step in one beat and ignores `t` / `dur`. The 3D vie
 
 ## 3D
 
-- Half-court plays only for now. On full-court plays the 3D button is switched off.
+- Half court and full court. The court is picked from the play's `court` field.
 - Players are capsules. Everything that draws a person is in the `Player` class in
   `js/view3d.js`: replace `buildBody()` with a rigged GLB and drive an `AnimationMixer`
   from `setAction()`.
-- Zone-offense plays show five standing zone defenders (the Xs in the diagram). They don't move yet.
+- Offense plays have no defenders in the data, so the 3D view generates five (marked X):
+  a 2-3 zone on `zone:true` plays, man-to-man on the rest. The rules are in `js/timeline.js`
+  under "Automatic defense". Set `autoDefense:false` on a play to switch it off.
+- A screener shows a SCREEN tag, crossed arms, and a ring and wall line on the floor.
 
 ## Run it on your computer
 

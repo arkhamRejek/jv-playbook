@@ -323,11 +323,10 @@ stage.addEventListener('touchend',e=>{ if(tx===null) return; const t=e.changedTo
 const viewBtn=$('view'), stage3d=$('stage3d'), hint3d=$('hint3d');
 const CAMERAS=['Broadcast','Corner','Behind','Above'];
 let is3d=false, view3d=null, camIdx=0;
-const can3d=()=>play.court==='half';
+const can3d=()=>true;                      // half and full court both have a 3D view
 function set3dRunUi(on){ runBtn.classList.toggle('on',false); $('runLabel').textContent=on?'Pause':'Play'; $('runIcon').setAttribute('d',on?ICON_PAUSE:ICON_PLAY); }
 function syncViewUi(){
   viewBtn.disabled=!can3d();
-  viewBtn.title=can3d()?'':'3D is half court only for now';
   viewBtn.setAttribute('aria-pressed',is3d);
   stage.hidden=is3d; stage3d.hidden=!is3d;
 }
