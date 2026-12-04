@@ -1,0 +1,253 @@
+/* JV Playbook: the 3D view. Loaded only when someone taps 3D.
+   Three.js comes from a CDN (no build step). Both imports must use the same "+esm"
+   address so OrbitControls shares one copy of Three with us.
+
+   World: feet. x across the court (-25..25), y up, z along it: the baseline is z=0 and
+   half court is z=-47, so the picture matches the 2D diagram (basket at the bottom).
+
+   STEP 3 (real characters): everything that draws a person is inside the Player class.
+   Swap buildBody() for a loaded GLB, and drive an AnimationMixer from setAction()/update().
+   Nothing outside the class knows what a player looks like. */
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/+esm';
+import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js/+esm';
+import { ZONE23 } from './plays.js';
+import { compile } from './timeline.js';
+
+const FT = 10;                                    // court units per foot
+const wx = (x) => (x - 250) / FT;                 // court units -> world x
+const wz = (y) => (y - 470) / FT;                 // court units -> world z
+const RIM = { x: 0, y: 10, z: -5.25 };            // regulation: 10 ft high, centre 5 ft 3 in from the baseline
+const COLORS = { us: 0xf4efe6, them: 0xd5232b, you: 0xffb400, ink: 0x1c2a3d, ball: 0xf58220 };
+
+/* ---------- Court ---------- */
+/* The floor is one flat plane with the lines painted on a canvas: the same shapes as
+   the 2D diagram (high-school lines: 12 ft lane, 19 ft 9 in arc), so it costs nothing to draw. */
+function floorTexture(renderer) {
+  const S = 3, c = document.createElement('canvas'); c.width = 500 * S; c.height = 470 * S;
+  const g = c.getContext('2d'); g.scale(S, S);
+  g.fillStyle = '#e9cf9f'; g.fillRect(0, 0, 500, 470);
+  for (let x = 0; x < 500; x += 10) {              // floorboards
+    g.fillStyle = `rgba(120,80,30,${0.03 + ((x * 7) % 5) * 0.012})`; g.fillRect(x, 0, 10, 470);
+    g.fillStyle = 'rgba(90,59,28,.10)'; g.fillRect(x, 0, .5, 470);
+  }
+  g.strokeStyle = '#5a3b1c'; g.lineWidth = 2.5;
+  g.fillStyle = '#d9b676'; g.fillRect(190, 280, 120, 190); g.strokeRect(190, 280, 120, 190);     // lane
+  g.beginPath(); g.arc(250, 280, 60, 0, Math.PI * 2); g.stroke();                                 // free-throw circle
+  g.beginPath(); g.moveTo(55, 470); g.lineTo(55, 385.7); g.arc(250, 417, 197.5, Math.PI + Math.asin(31.3 / 197.5), -Math.asin(31.3 / 197.5)); g.lineTo(445, 470); g.stroke(); // 3-point line
+  g.beginPath(); g.arc(250, 0, 60, 0, Math.PI); g.stroke();                                       // centre circle (half)
+  g.lineWidth = 4; g.strokeRect(1.5, 1.5, 497, 467);                                              // boundary
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return t;
+}
+function buildCourt(scene, renderer) {
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(50, 47), new THREE.MeshLambertMaterial({ map: floorTexture(renderer) }));
+  floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, -23.5); scene.add(floor);
+  const apron = new THREE.Mesh(new THREE.PlaneGeometry(90, 80), new THREE.MeshLambertMaterial({ color: 0x22344b }));
+  apron.rotation.x = -Math.PI / 2; apron.position.set(0, -0.02, -22); scene.add(apron);
+
+  const hoop = new THREE.Group();
+  const navy = new THREE.MeshLambertMaterial({ color: 0x1c2a3d });
+  const board = new THREE.Mesh(new THREE.BoxGeometry(6, 3.5, 0.15), new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 }));
+  board.position.set(0, 11.25, -4); hoop.add(board);                                  // 6 x 3.5 ft, face 4 ft from the baseline
+  const sq = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(2, 1.5)), new THREE.LineBasicMaterial({ color: 0xd5232b }));
+  sq.position.set(0, 10.75, -4.09); hoop.add(sq);
+  const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(6, 3.5)), new THREE.LineBasicMaterial({ color: 0xffffff }));
+  edge.position.set(0, 11.25, -4.09); hoop.add(edge);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.05, 6, 24), new THREE.MeshLambertMaterial({ color: COLORS.ball }));
+  rim.rotation.x = Math.PI / 2; rim.position.set(RIM.x, RIM.y, RIM.z); hoop.add(rim);
+  const net = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.45, 1.3, 12, 3, true), new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.7 }));
+  net.position.set(RIM.x, RIM.y - 0.65, RIM.z); hoop.add(net);
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 4.6), navy); arm.position.set(0, 10.6, -1.75); hoop.add(arm);
+  const pole = new THREE.Mesh(new THREE.BoxGeometry(0.7, 11, 0.7), navy); pole.position.set(0, 5.5, 0.9); hoop.add(pole);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(3, 2.4, 3.4), navy); base.position.set(0, 1.2, 2.2); hoop.add(base);
+  const pad = new THREE.Mesh(new THREE.BoxGeometry(3.02, 0.25, 3.42), new THREE.MeshLambertMaterial({ color: 0xffb400 })); pad.position.set(0, 2.45, 2.2); hoop.add(pad);
+  scene.add(hoop);
+}
+
+/* ---------- Labels ---------- */
+function labelSprite(text, bg, fg) {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.beginPath(); g.arc(64, 64, 56, 0, Math.PI * 2); g.fillStyle = bg; g.fill();
+  g.lineWidth = 8; g.strokeStyle = fg; g.stroke();
+  g.fillStyle = fg; g.font = '800 76px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 64, 70);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
+  s.renderOrder = 10; return s;
+}
+const hex = (n) => '#' + n.toString(16).padStart(6, '0');
+
+/* ---------- Player ----------
+   Owns its mesh, position, facing and current action. */
+const HEIGHT = 5.4;                                // a middle-schooler, in feet
+const turnToward = (from, to, max) => { let d = ((to - from + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return from + Math.max(-max, Math.min(max, d)); };
+
+export class Player {
+  constructor({ id, team, side, label }) {
+    this.id = id; this.team = team;                // 'off' | 'def'
+    this.side = side;                              // 'us' | 'them'
+    this.position = new THREE.Vector3();
+    this.facing = 0;                               // radians around y; 0 looks toward +z
+    this.action = 'stand';
+    this.isYou = false;
+    this.group = new THREE.Group();
+    this.body = this.buildBody(); this.group.add(this.body);
+    this.shadow = new THREE.Mesh(new THREE.CircleGeometry(1.05, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false }));
+    this.shadow.rotation.x = -Math.PI / 2; this.shadow.position.y = 0.02; this.group.add(this.shadow);
+    this.labelText = label; this.setLabel();
+  }
+  /** STEP 3: return a rigged GLB scene here instead. It must face +z and stand on y=0. */
+  buildBody() {
+    const g = new THREE.Group();
+    this.mat = new THREE.MeshLambertMaterial({ color: COLORS[this.side] });
+    const r = 0.72, capsule = new THREE.Mesh(new THREE.CapsuleGeometry(r, HEIGHT - 2 * r, 4, 12), this.mat);
+    capsule.position.y = HEIGHT / 2; g.add(capsule);
+    // A visor, so you can see which way a capsule is facing.
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.3, 0.3), new THREE.MeshLambertMaterial({ color: COLORS.ink }));
+    visor.position.set(0, HEIGHT - 0.95, r - 0.02); g.add(visor);
+    return g;
+  }
+  setLabel() {
+    if (this.label) { this.group.remove(this.label); this.label.material.map.dispose(); this.label.material.dispose(); }
+    const you = this.isYou, us = this.side === 'us';
+    this.label = labelSprite(this.labelText, you ? hex(COLORS.you) : us ? hex(COLORS.ink) : '#ffffff', you ? '#2a1a00' : us ? '#f4efe6' : hex(COLORS.them));
+    const s = you ? 2.4 : us ? 2 : 1.4; this.label.scale.set(s, s, 1); this.label.position.y = HEIGHT + 1.35; this.group.add(this.label);
+  }
+  setYou(on) { if (on === this.isYou) return; this.isYou = on; this.mat.color.setHex(on ? COLORS.you : COLORS[this.side]); this.setLabel(); }
+  /** STEP 3: cross-fade the AnimationMixer to the clip for this action. */
+  setAction(name) { if (name !== this.action) this.action = name; }
+  /** Called every frame. target = where to stand and the angle to face; snap skips the turn. */
+  update(dt, x, z, faceAngle, snap) {
+    this.position.set(x, 0, z); this.group.position.copy(this.position);
+    if (faceAngle != null) this.facing = snap ? faceAngle : turnToward(this.facing, faceAngle, dt * 9);
+    this.body.rotation.y = this.facing;
+  }
+  dispose() { this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
+}
+
+/* ---------- Cameras: [position], [look at] ---------- */
+const CAMS = {
+  Broadcast: [[52, 30, -36], [0, 0, -20]],         // elevated, from the sideline
+  Corner: [[36, 15, -56], [-2, 2, -17]],           // low, from the half-court corner
+  Behind: [[0, 26, -74], [0, 2, -18]],             // behind the offense, straight at the hoop
+  Above: [[0, 80, -23.4], [0, 0, -23.5]],          // the 2D diagram's view
+};
+
+export function createView3D(container, { onStep = () => {}, onPlaying = () => {} } = {}) {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));        // never more than 2x: phones
+  container.prepend(renderer.domElement);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x16202f);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a66, 1.9));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.3); sun.position.set(-18, 40, -40); scene.add(sun);
+  const camera = new THREE.PerspectiveCamera(38, 1.5, 1, 400);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enablePan = false; controls.enableDamping = true; controls.dampingFactor = 0.12;
+  controls.minDistance = 18; controls.maxDistance = 95; controls.maxPolarAngle = Math.PI / 2 - 0.06;
+  buildCourt(scene, renderer);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.4, 16, 12), new THREE.MeshLambertMaterial({ color: COLORS.ball }));
+  scene.add(ball);
+
+  let players = {}, extras = [], timeline = null, play = null, me = null;
+  let T = 0, speed = 1, playing = false, active = true, dirty = true, step = -1, last = 0, raf = 0, snap = true;
+
+  function clearPlayers() { for (const p of [...Object.values(players), ...extras]) { scene.remove(p.group); p.dispose(); } players = {}; extras = []; }
+  function setPlay(p) {
+    clearPlayers(); play = p; timeline = compile(p); T = 0; step = -1; snap = true;
+    for (const id of timeline.ids) {
+      const us = !isNaN(id);
+      const pl = new Player({ id, team: p.players[id].team, side: us ? 'us' : 'them', label: us ? id : 'O' });
+      players[id] = pl; scene.add(pl.group);
+    }
+    // Zone-offense plays only mark the 2-3 zone with five Xs: stand a defender on each, so
+    // there are ten bodies on the floor. They don't move yet (no data for them).
+    if (p.zone) for (const [x, y] of ZONE23) {
+      const pl = new Player({ id: 'z', team: 'def', side: 'them', label: 'X' }); pl.home = [x, y];
+      extras.push(pl); scene.add(pl.group);
+    }
+    setMe(me); apply(0); dirty = true;
+  }
+  function setMe(id) { me = id; for (const k in players) players[k].setYou(k === me); dirty = true; }
+
+  /* Put everyone where the timeline says, and decide which way they face:
+     offense faces where it is running (the ball when standing, the rim when holding it);
+     defense always faces the ball. */
+  function apply(dt) {
+    const s = timeline.sample(T), b = s.ball;
+    const bx = wx(b.x), bz = wz(b.y);
+    for (const id in players) {
+      const pl = players[id], q = s.players[id], x = wx(q.x), z = wz(q.y);
+      let face = null;
+      if (pl.team === 'off' && q.moving && q.dir) face = Math.atan2(q.dir[0], q.dir[1]);
+      else if (b.holder === id) face = Math.atan2(RIM.x - x, RIM.z - z);
+      else if (Math.hypot(bx - x, bz - z) > 0.01) face = Math.atan2(bx - x, bz - z);
+      pl.setAction(q.act); pl.update(dt, x, z, face, snap);
+    }
+    for (const pl of extras) { const x = wx(pl.home[0]), z = wz(pl.home[1]); pl.update(dt, x, z, Math.atan2(bx - x, bz - z), snap); }
+    // The ball: in the hands (chest height, a little in front), bouncing on a dribble, or flying.
+    if (b.holder) {
+      const h = players[b.holder], f = h.facing;
+      const y = b.act === 'dribble' ? 0.4 + 2.6 * Math.abs(Math.sin(T * 9)) : 3.6;
+      ball.position.set(h.position.x + Math.sin(f) * 0.95, y, h.position.z + Math.cos(f) * 0.95);
+    } else {
+      const arc = b.act === 'handoff' ? 0 : Math.min(3, Math.hypot(wx(s.players[b.from].x) - wx(s.players[b.to].x), wz(s.players[b.from].y) - wz(s.players[b.to].y)) * 0.09);
+      ball.position.set(bx, 3.9 + Math.sin(b.u * Math.PI) * arc, bz);
+    }
+    snap = false;
+    if (s.step !== step) { step = s.step; onStep(step); }
+  }
+
+  function resize() {
+    const w = container.clientWidth, h = container.clientHeight; if (!w || !h) return;
+    renderer.setSize(w, h, false); camera.aspect = w / h;
+    camera.fov = w / h < 1 ? 55 : 38; camera.updateProjectionMatrix(); dirty = true;
+  }
+  const ro = new ResizeObserver(resize); ro.observe(container);
+  controls.addEventListener('change', () => { dirty = true; });
+
+  function setPlaying(on) { if (on === playing) return; playing = on; last = 0; onPlaying(on); }
+  function frame(now) {
+    raf = requestAnimationFrame(frame);
+    if (!active) return;
+    const dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now;
+    if (playing && timeline) {
+      T += dt * speed;
+      if (T >= timeline.duration) { T = timeline.duration; apply(dt); setPlaying(false); }
+      else apply(dt);
+      dirty = true;
+    }
+    if (controls.update() || dirty) { renderer.render(scene, camera); dirty = false; }   // only draw when something changed
+  }
+  raf = requestAnimationFrame(frame);
+
+  const api = {
+    setPlay, setMe,
+    setSpeed(v) { speed = v; },
+    setCamera(name) { const c = CAMS[name] || CAMS.Broadcast; camera.position.set(...c[0]); controls.target.set(...c[1]); controls.update(); dirty = true; },
+    play() { if (timeline && T >= timeline.duration) { T = 0; snap = true; } setPlaying(true); },
+    pause() { setPlaying(false); },
+    toggle() { playing ? api.pause() : api.play(); },
+    restart() { T = 0; snap = true; step = -1; apply(0); dirty = true; setPlaying(true); },
+    seekStep(i) { if (!timeline) return; T = timeline.steps[Math.max(0, Math.min(timeline.steps.length - 1, i))].t0; snap = true; apply(0); dirty = true; },
+    /** Pause drawing while the 2D view is showing. */
+    setActive(on) { active = on; last = 0; if (on) { resize(); dirty = true; } },
+    get playing() { return playing; },
+    /** For checks: the live state of the scene. */
+    debug() {
+      return {
+        T, duration: timeline?.duration, step, playing, pixelRatio: renderer.getPixelRatio(),
+        drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
+        camera: camera.position.toArray(), ball: ball.position.toArray(),
+        players: Object.fromEntries(Object.entries(players).map(([id, p]) => [id, { x: p.position.x, z: p.position.z, facing: p.facing, action: p.action, team: p.team }])),
+        extras: extras.length,
+      };
+    },
+    /** For checks: jump to an exact second and draw it. */
+    seek(t) { T = t; snap = true; apply(0); renderer.render(scene, camera); },
+    destroy() { cancelAnimationFrame(raf); ro.disconnect(); clearPlayers(); controls.dispose(); renderer.dispose(); renderer.domElement.remove(); },
+  };
+  resize(); api.setCamera('Broadcast');
+  globalThis.__pb3d = api;
+  return api;
+}
