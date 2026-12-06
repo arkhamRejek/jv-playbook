@@ -35,6 +35,11 @@ The 2D view still runs each step in one beat and ignores `t` / `dur`. The 3D vie
 - Offense plays have no defenders in the data, so the 3D view generates five (marked X):
   a 2-3 zone on `zone:true` plays, man-to-man on the rest. The rules are in `js/timeline.js`
   under "Automatic defense". Set `autoDefense:false` on a play to switch it off.
+- Follow camera: pick your number in 3D and the camera sits behind your player. The camera
+  button cycles Follow, Broadcast, Corner, Behind, Above.
+- Captions over the court: the step's name, plus a call-out for passes, screens and closeouts.
+- Arrows on the floor show each move as its step starts: yours yellow, a pass dashed, a screen
+  ending in a crossbar.
 - A screener shows a SCREEN tag, crossed arms, and a ring and wall line on the floor.
 
 ## Run it on your computer

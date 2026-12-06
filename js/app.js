@@ -180,7 +180,7 @@ function renderText(){
     $('youText').textContent=step.roles[me]||'Hold your spot and stay ready.';
   }
   [...$('prog').children].forEach((b,i)=>{ b.className=i<k?'done':i===k?'on':''; b.setAttribute('aria-current',i===k?'step':'false'); });
-  if(is3d){ $('prev').disabled=false; $('prev').textContent='Restart'; $('next').textContent=CAMERAS[camIdx]; }
+  if(is3d){ $('prev').disabled=false; $('prev').textContent='Restart'; $('next').textContent=cam; }
   else { $('prev').disabled=k===0; $('prev').textContent='Back'; $('next').textContent=k===n-1?'Restart':'Next'; }
   $('card').scrollTop=0;
 }
@@ -219,8 +219,9 @@ function selectPlay(p){
 function pick(id){
   me=me===String(id)?null:String(id); store.set('jvpb-me',me);
   $('posrow').classList.remove('nudge');
-  buildPositions(); render();
-  if(view3d) view3d.setMe(me);
+  buildPositions();
+  if(view3d){ view3d.setMe(me); if(is3d) setCam(me!==null?'Follow':cam==='Follow'?'Broadcast':cam); }
+  render();
 }
 function goStep(i){
   if(is3d){ if(view3d) view3d.seekStep(i); else { stepIdx=i; renderText(); } return; }
@@ -322,7 +323,9 @@ stage.addEventListener('touchend',e=>{ if(tx===null) return; const t=e.changedTo
    Speed stays Speed, Next -> the camera angle. The step dots jump to a step. */
 const viewBtn=$('view'), stage3d=$('stage3d'), hint3d=$('hint3d');
 const CAMERAS=['Broadcast','Corner','Behind','Above'];
-let is3d=false, view3d=null, camIdx=0;
+// 'Follow' (behind your own player) joins the list once you've picked a number.
+const cams=()=>me!==null?['Follow',...CAMERAS]:CAMERAS;
+let is3d=false, view3d=null, cam='Broadcast';
 const can3d=()=>true;                      // half and full court both have a 3D view
 function set3dRunUi(on){ runBtn.classList.toggle('on',false); $('runLabel').textContent=on?'Pause':'Play'; $('runIcon').setAttribute('d',on?ICON_PAUSE:ICON_PLAY); }
 function syncViewUi(){
@@ -330,7 +333,8 @@ function syncViewUi(){
   viewBtn.setAttribute('aria-pressed',is3d);
   stage.hidden=is3d; stage3d.hidden=!is3d;
 }
-function nextCamera(){ camIdx=(camIdx+1)%CAMERAS.length; if(view3d) view3d.setCamera(CAMERAS[camIdx]); renderText(); }
+function setCam(name){ cam=cams().includes(name)?name:'Broadcast'; if(view3d) view3d.setCamera(cam); hint3d.textContent=cam==='Follow'?'Following you. Tap the camera button to change.':'Drag to look around'; renderText(); }
+function nextCamera(){ const l=cams(); setCam(l[(l.indexOf(cam)+1)%l.length]); }
 function leave3d(){
   is3d=false; if(view3d){ view3d.pause(); view3d.setActive(false); }
   setRunUi(false); syncViewUi();
@@ -349,7 +353,8 @@ async function enter3d(){
     }
     if(!is3d) return;                       // switched back while it was loading
     view3d.setActive(true); view3d.setPlay(play); view3d.setMe(me); view3d.setSpeed(speed());
-    view3d.setCamera(CAMERAS[camIdx]); view3d.seekStep(stepIdx); view3d.play();
+    if(me!==null) cam='Follow';
+    setCam(cam); view3d.seekStep(stepIdx); view3d.play();
   }catch(err){
     console.error(err);
     hint3d.className='hint3d err'; hint3d.textContent='3D isn’t available on this device. Tap 2D to go back.';

@@ -68,6 +68,7 @@ export function compile(play) {
   const ids = Object.keys(play.players);
   const tracks = {}; for (const id of ids) tracks[id] = [];   // movement segments, in time order
   const passes = [];                                          // ball flights, in time order
+  const moves = [];                                           // every move, with absolute times: for arrows and captions
   const steps = [];
   const pos = {}; for (const id of ids) pos[id] = play.players[id].at.slice();
   let t0 = 0;
@@ -76,10 +77,11 @@ export function compile(play) {
     const t1 = t0 + LEAD + busy + HOLD;
     for (const m of s.moves) {
       const a = t0 + LEAD + m.t, b = a + m.dur;
-      if (m.act === 'pass' || m.act === 'handoff') passes.push({ t0: a, t1: b, from: m.who, to: m.to, act: m.act });
+      if (m.act === 'pass' || m.act === 'handoff') { passes.push({ t0: a, t1: b, from: m.who, to: m.to, act: m.act }); moves.push({ step: steps.length, show: t0, t0: a, t1: b, who: m.who, to: m.to, act: m.act }); }
       else {
         // a screener holds the screen until the step ends
         tracks[m.who].push({ t0: a, t1: b, pts: [pos[m.who].slice(), ...m.path], act: m.act, holdUntil: m.act === 'screen' ? t1 : b });
+        moves.push({ step: steps.length, show: t0, t0: a, t1: b, who: m.who, act: m.act, pts: [pos[m.who].slice(), ...m.path] });
         pos[m.who] = m.path[m.path.length - 1].slice();
       }
     }
@@ -176,5 +178,5 @@ export function compile(play) {
     return { T, step, players, ball };
   }
 
-  return { duration, steps, sample, ids: [...ids, ...autoIds], roster, rim: court.rim, court: play.court === 'full' ? 'full' : 'half' };
+  return { duration, steps, sample, moves, ids: [...ids, ...autoIds], roster, rim: court.rim, court: play.court === 'full' ? 'full' : 'half' };
 }

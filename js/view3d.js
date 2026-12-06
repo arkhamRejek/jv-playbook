@@ -140,6 +140,40 @@ function tagSprite(text) {
 }
 const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 
+/* ---------- Arrows painted on the floor ----------
+   pts: [[x,z],...] in world feet. Returns one flat mesh: a ribbon along the path (dashed for a
+   pass), ending in an arrowhead, or in a crossbar for a screen (the T from the 2D diagram). */
+function floorArrow(pts, { width, color, dash = false, end = 'arrow', trimStart = 1.3, trimEnd = 1.6 }) {
+  // trim both ends so the arrow doesn't hide under the players
+  const P = pts.map(p => p.slice()); const cut = (a, b, d) => { const n = Math.hypot(b[0] - a[0], b[1] - a[1]); return n <= d ? null : [a[0] + (b[0] - a[0]) / n * d, a[1] + (b[1] - a[1]) / n * d]; };
+  const s = cut(P[0], P[1], trimStart), e = cut(P[P.length - 1], P[P.length - 2], trimEnd + (end === 'arrow' ? width * 2.2 : 0));
+  if (!s || !e) return null; P[0] = s; P[P.length - 1] = e;
+  let total = 0; for (let i = 1; i < P.length; i++) total += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
+  if (total < 1) return null;
+  const v = [], quad = (a, b, w) => { const dx = b[0] - a[0], dz = b[1] - a[1], n = Math.hypot(dx, dz) || 1, nx = -dz / n * w / 2, nz = dx / n * w / 2; v.push(a[0] + nx, 0, a[1] + nz, a[0] - nx, 0, a[1] - nz, b[0] + nx, 0, b[1] + nz, b[0] + nx, 0, b[1] + nz, a[0] - nx, 0, a[1] - nz, b[0] - nx, 0, b[1] - nz); };
+  for (let i = 1; i < P.length; i++) {
+    const a = P[i - 1], b = P[i], n = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (!dash) { quad(a, b, width); continue; }
+    for (let d = 0; d < n; d += 2.1) { const f = d / n, g = Math.min(1, (d + 1.2) / n); quad([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], [a[0] + (b[0] - a[0]) * g, a[1] + (b[1] - a[1]) * g], width); }
+  }
+  const a = P[P.length - 2], b = P[P.length - 1], n = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / n, uz = (b[1] - a[1]) / n;
+  if (end === 'arrow') { const w = width * 1.7, L = width * 3; v.push(b[0] - uz * w, 0, b[1] + ux * w, b[0] + uz * w, 0, b[1] - ux * w, b[0] + ux * L, 0, b[1] + uz * L); }
+  else quad([b[0] - uz * width * 3.2, b[1] + ux * width * 3.2], [b[0] + uz * width * 3.2, b[1] - ux * width * 3.2], width * 1.3);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+  m.position.y = 0.06; return m;
+}
+/* The words for a move, for the caption strip. Only the moments worth calling out. */
+function callout(m) {
+  const ours = (id) => !isNaN(id);
+  if (m.act === 'pass' && ours(m.who) && ours(m.to)) return `${m.who} passes to ${m.to}`;
+  if (m.act === 'handoff') return `${m.who} hands off to ${m.to}`;
+  if (m.act === 'screen') return `${m.who} sets the screen`;
+  if (m.act === 'closeout') return `${m.who} closes out`;
+  if (m.act === 'dribble' && ours(m.who)) return `${m.who} dribbles`;
+  return '';
+}
+
 /* ---------- Player ----------
    Owns its mesh, position, facing and current action. */
 const HEIGHT = 5.4;                                // a middle-schooler, in feet
@@ -210,6 +244,9 @@ export function createView3D(container, { onStep = () => {}, onPlaying = () => {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));        // never more than 2x: phones
   container.prepend(renderer.domElement);
+  // The caption strip over the court: the step's name, and a call-out for the key move.
+  const cap = document.createElement('div'); cap.className = 'cap3d'; cap.innerHTML = '<b></b><span></span>'; container.append(cap);
+  const capTitle = cap.firstChild, capCall = cap.lastChild;
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x16202f);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a66, 1.9));
   const sun = new THREE.DirectionalLight(0xffffff, 1.3); sun.position.set(-18, 40, -40); scene.add(sun);
@@ -233,11 +270,13 @@ export function createView3D(container, { onStep = () => {}, onPlaying = () => {
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.4, 16, 12), new THREE.MeshLambertMaterial({ color: COLORS.ball }));
   scene.add(ball);
 
-  let players = {}, timeline = null, play = null, me = null;
+  let players = {}, arrows = [], timeline = null, play = null, me = null;
+  let follow = false; const camGoal = new THREE.Vector3(), lookGoal = new THREE.Vector3(), look = new THREE.Vector3();
   let T = 0, speed = 1, playing = false, active = true, dirty = true, step = -1, last = 0, raf = 0, snap = true;
 
   function clearPlayers() { for (const p of Object.values(players)) { scene.remove(p.group); p.dispose(); } players = {}; }
   function setPlay(p) {
+    const wanted = camName;
     clearPlayers(); play = p; timeline = compile(p); T = 0; step = -1; snap = true;
     useCourt(timeline.court);
     // The play's own players, plus the generated defenders (X) on offense plays.
@@ -246,9 +285,33 @@ export function createView3D(container, { onStep = () => {}, onPlaying = () => {
       const pl = new Player({ id, team: r.team, side: r.us ? 'us' : 'them', label: r.label, labelScale: court.labels });
       players[id] = pl; scene.add(pl.group);
     }
-    setMe(me); apply(0); dirty = true;
+    setMe(me);
+    if (wanted === 'Follow') api.setCamera('Follow');
   }
-  function setMe(id) { me = id; for (const k in players) players[k].setYou(k === me); dirty = true; }
+  function setMe(id) {
+    me = id; for (const k in players) players[k].setYou(k === me);
+    if (follow && !players[me]) api.setCamera('Broadcast');
+    buildArrows(); snap = true; if (timeline) apply(0); dirty = true;
+  }
+  /* One arrow per move, painted on the floor from the start of its step until the move is done.
+     Yours are yellow and thicker; a pass is dashed; a screen ends in a crossbar. */
+  function buildArrows() {
+    for (const a of arrows) { scene.remove(a.mesh); a.mesh.geometry.dispose(); a.mesh.material.dispose(); }
+    arrows = []; if (!timeline) return;
+    const k = court.labels;
+    for (const m of timeline.moves) {
+      const mine = m.who === me || m.to === me;
+      let pts, opt = { width: (mine ? 0.6 : 0.36) * k, color: mine ? COLORS.you : COLORS.them };
+      if (m.to) {                                    // a pass: from the passer as he lets go, to the catcher as it lands
+        const a = timeline.sample(m.t0).players[m.who], b = timeline.sample(m.t1).players[m.to];
+        if (m.act === 'handoff') continue;
+        pts = [[wx(a.x), wz(a.y)], [wx(b.x), wz(b.y)]]; opt.dash = true;
+      } else { pts = m.pts.map(p => [wx(p[0]), wz(p[1])]); if (m.act === 'screen') opt.end = 'bar'; }
+      const mesh = floorArrow(pts, opt); if (!mesh) continue;
+      if (mine) mesh.position.y = 0.08;              // yours sits on top
+      mesh.visible = false; scene.add(mesh); arrows.push({ mesh, from: m.show, to: m.t1 + 0.3 });
+    }
+  }
 
   /* Put everyone where the timeline says, and decide which way they face:
      offense faces where it is running (the ball when standing, the rim when holding it);
@@ -274,6 +337,24 @@ export function createView3D(container, { onStep = () => {}, onPlaying = () => {
       const arc = b.act === 'handoff' ? 0 : Math.min(3, Math.hypot(wx(s.players[b.from].x) - wx(s.players[b.to].x), wz(s.players[b.from].y) - wz(s.players[b.to].y)) * 0.09);
       ball.position.set(bx, 3.9 + Math.sin(b.u * Math.PI) * arc, bz);
     }
+    for (const a of arrows) a.mesh.visible = T >= a.from && T < a.to;
+    // Captions: the step's name, and the latest key move for a moment after it starts.
+    const title = play.steps[s.step].title; if (capTitle.textContent !== title) capTitle.textContent = title;
+    let call = '', mineCall = false;
+    for (const m of timeline.moves) { if (m.t0 > T) continue; if (T < m.t0 + Math.max(1.5, m.t1 - m.t0 + 0.7)) { const c = callout(m); if (c) { call = c; mineCall = m.who === me || m.to === me; } } }
+    if (capCall.textContent !== call) capCall.textContent = call;
+    capCall.classList.toggle('you', mineCall);
+    /* Follow camera: behind and above your player, looking past him at the action (the ball
+       on defense; between the ball and the basket on offense). Eased, so it doesn't jerk. */
+    if (follow && players[me]) {
+      const p = players[me].position, k = court.labels;
+      const fx = players[me].team === 'def' ? ball.position.x : (ball.position.x + court.rim[0]) / 2, fz = players[me].team === 'def' ? ball.position.z : (ball.position.z + court.rim[1]) / 2;
+      let dx = p.x - fx, dz = p.z - fz, n = Math.hypot(dx, dz);
+      if (n < 2) { dx = camera.position.x - p.x; dz = camera.position.z - p.z; n = Math.hypot(dx, dz) || 1; }
+      camGoal.set(p.x + dx / n * 24 * k, 15 * k, p.z + dz / n * 24 * k); lookGoal.set(p.x * 0.5 + fx * 0.5, 2, p.z * 0.5 + fz * 0.5);
+      const e = snap || !dt ? 1 : 1 - Math.exp(-dt * 3.5);
+      camera.position.lerp(camGoal, e); look.lerp(lookGoal, e); camera.lookAt(look); dirty = true;
+    }
     snap = false;
     if (s.step !== step) { step = s.step; onStep(step); }
   }
@@ -297,14 +378,21 @@ export function createView3D(container, { onStep = () => {}, onPlaying = () => {
       else apply(dt);
       dirty = true;
     }
-    if (controls.update() || dirty) { renderer.render(scene, camera); dirty = false; }   // only draw when something changed
+    if ((!follow && controls.update()) || dirty) { renderer.render(scene, camera); dirty = false; }   // only draw when something changed
   }
   raf = requestAnimationFrame(frame);
 
   const api = {
     setPlay, setMe,
     setSpeed(v) { speed = v; },
-    setCamera(name) { camName = name; if (!court) return; const c = court.cams[name] || court.cams.Broadcast; camera.position.set(...c[0]); controls.target.set(...c[1]); controls.update(); dirty = true; },
+    setCamera(name) {
+      if (name === 'Follow' && !players[me]) name = 'Broadcast';     // nobody picked: nothing to follow
+      camName = name; if (!court) return;
+      follow = name === 'Follow'; controls.enabled = !follow;
+      if (follow) { snap = true; if (timeline) apply(0); dirty = true; return; }
+      const c = court.cams[name] || court.cams.Broadcast; camera.position.set(...c[0]); controls.target.set(...c[1]); controls.update(); dirty = true;
+    },
+    get camera() { return camName; },
     play() { if (timeline && T >= timeline.duration) { T = 0; snap = true; } setPlaying(true); },
     pause() { setPlaying(false); },
     toggle() { playing ? api.pause() : api.play(); },
@@ -320,12 +408,13 @@ export function createView3D(container, { onStep = () => {}, onPlaying = () => {
         drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
         camera: camera.position.toArray(), ball: ball.position.toArray(),
         players: Object.fromEntries(Object.entries(players).map(([id, p]) => [id, { x: p.position.x, z: p.position.z, facing: p.facing, action: p.action, team: p.team }])),
+        cam: camName, arrows: arrows.filter(a => a.mesh.visible).length, caption: [capTitle.textContent, capCall.textContent],
         court: courtName, generated: Object.keys(players).filter(id => timeline.roster[id].auto).length,
       };
     },
     /** For checks: jump to an exact second and draw it. */
     seek(t) { T = t; snap = true; apply(0); renderer.render(scene, camera); },
-    destroy() { cancelAnimationFrame(raf); ro.disconnect(); clearPlayers(); controls.dispose(); renderer.dispose(); renderer.domElement.remove(); },
+    destroy() { cancelAnimationFrame(raf); ro.disconnect(); cap.remove(); clearPlayers(); controls.dispose(); renderer.dispose(); renderer.domElement.remove(); },
   };
   resize(); useCourt('half');
   globalThis.__pb3d = api;
