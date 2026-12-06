@@ -26,6 +26,13 @@ and delete the flag.
 
 The 2D view still runs each step in one beat and ignores `t` / `dur`. The 3D view uses them.
 
+## Full screen
+
+The expand button pins the app over the whole window: the court takes all the room, the words
+shrink to one line, and every control still works. It is not the browser's own full screen
+(iPhones and the Onusly frame don't allow that). On a phone held sideways the court goes on the
+left and the controls stack on the right.
+
 ## 3D
 
 - Half court and full court. The court is picked from the play's `court` field.

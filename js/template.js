@@ -1,8 +1,9 @@
 // The app's markup. The 2D view, the 3D view and the sheets all hang off these ids.
 export const TEMPLATE = `<div class="app">
   <div class="top">
-    <button class="playbtn" id="pb-openPlays" aria-haspopup="dialog"><span><b id="pb-playName"></b><small id="pb-playCat"></small></span><span class="chg">Change play</span></button>
+    <button class="playbtn" id="pb-openPlays" aria-haspopup="dialog"><span><b id="pb-playName"></b><small id="pb-playCat"></small></span><span class="chg">Plays</span></button>
     <button class="viewbtn" id="pb-view" aria-pressed="false" aria-label="Switch between the 2D diagram and the 3D court">3D</button>
+    <button class="fsbtn" id="pb-fs" aria-pressed="false" aria-label="Full screen"><svg viewBox="0 0 22 22" aria-hidden="true"><path id="pb-fsIcon" d="M3 8V3h5M14 3h5v5M19 14v5h-5M8 19H3v-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <button class="menubtn" id="pb-openMenu" aria-label="Player names and key" aria-haspopup="dialog"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M3 6h16M3 11h16M3 16h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
   </div>
 
@@ -12,6 +13,7 @@ export const TEMPLATE = `<div class="app">
   <div class="stage3d" id="pb-stage3d" hidden><p class="hint3d" id="pb-hint3d">Drag to look around</p></div>
 
   <div class="prog" id="pb-prog" role="group" aria-label="Steps"></div>
+  <p class="fsline" id="pb-fsline"></p>
 
   <div class="card" id="pb-card">
     <h2><span id="pb-stepNum"></span><b id="pb-stepTitle"></b></h2>

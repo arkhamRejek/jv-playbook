@@ -180,6 +180,9 @@ function renderText(){
     $('youText').textContent=step.roles[me]||'Hold your spot and stay ready.';
   }
   [...$('prog').children].forEach((b,i)=>{ b.className=i<k?'done':i===k?'on':''; b.setAttribute('aria-current',i===k?'step':'false'); });
+  // the one line of words that stays on screen in full-screen mode
+  $('fsline').textContent=mine?`Your job: ${step.roles[me]||'Hold your spot and stay ready.'}`:step.text;
+  $('fsline').classList.toggle('you',mine);
   if(is3d){ $('prev').disabled=false; $('prev').textContent='Restart'; $('next').textContent=cam; }
   else { $('prev').disabled=k===0; $('prev').textContent='Back'; $('next').textContent=k===n-1?'Restart':'Next'; }
   $('card').scrollTop=0;
@@ -306,7 +309,7 @@ $('speed').onclick=()=>setSpeed((speedIdx+1)%SPEEDS.length);
 $('next').onclick=()=>{ if(is3d) nextCamera(); else next(); };
 $('prev').onclick=()=>{ if(is3d){ if(view3d) view3d.restart(); } else prev(); };
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){ closeSheets(); return; }
+  if(e.key==='Escape'){ const open=playSheet.classList.contains('open')||menuSheet.classList.contains('open'); closeSheets(); if(!open&&isFs) setFs(false); return; }
   if(e.target.matches('input')||playSheet.classList.contains('open')||menuSheet.classList.contains('open')) return;
   if(e.metaKey||e.ctrlKey||e.altKey) return;
   if(e.key==='ArrowRight') next(); else if(e.key==='ArrowLeft') prev();
@@ -361,6 +364,20 @@ async function enter3d(){
   }
 }
 viewBtn.onclick=()=>{ if(is3d){ leave3d(); render(); } else if(can3d()) enter3d(); };
+
+/* ---------- Full screen ----------
+   Not the browser's full screen (iPhones don't allow it, and neither does the Onusly frame):
+   the app pins itself over the whole window, the court takes all the room it can, and the
+   words shrink to one line. Every control still works. */
+const fsBtn=$('fs'), appEl=root.querySelector('.app');
+let isFs=false;
+function setFs(on){
+  isFs=on; appEl.classList.toggle('fs',on);
+  fsBtn.setAttribute('aria-pressed',on); fsBtn.setAttribute('aria-label',on?'Exit full screen':'Full screen');
+  $('fsIcon').setAttribute('d',on?'M8 3v5H3M19 8h-5V3M14 19v-5h5M3 14h5v5':'M3 8V3h5M14 3h5v5M19 14v5h-5M8 19H3v-5');
+  window.scrollTo(0,0);
+}
+fsBtn.onclick=()=>setFs(!isFs);
 
 setSpeed(1); buildNames(); buildPositions();
 if(me===null) $('posrow').classList.add('nudge');
